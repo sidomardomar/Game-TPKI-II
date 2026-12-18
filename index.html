@@ -438,7 +438,7 @@
         enabled = !enabled;
         if (enabled) {
           bgmTimer = setInterval(() => {
-            tone(notes[step % notes.length], 0.14, "sawtooth", 0.025);
+            tone(notes[step % notes.length], 0.14, "sawtooth", 2.5);
             step++;
           }, 190);
         } else {
