@@ -22,28 +22,48 @@
 
     * { box-sizing: border-box; }
 
-    /* KUNCI SCROLL: jangan pernah pakai overflow:hidden atau height:100vh di html/body */
+    /* SISTEM SCROLL KHUSUS UNTUK LMS / JSON */
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
+      width: 100%;
+      height: 100%;
+      overflow: hidden !important;
       background: var(--bg-dark);
       color: var(--text-main);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      overflow-x: hidden;
-      overflow-y: auto;
+    }
+
+    body {
+      position: relative;
+    }
+
+    /* GAME MENJADI AREA SCROLL MANDIRI */
+    .app {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+
+      width: 100%;
+      max-width: 860px;
+
+      height: 100vh;
+      height: 100dvh;
+
+      margin: 0;
+      padding: 16px 16px calc(48px + env(safe-area-inset-bottom));
+
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+
       -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
       touch-action: pan-y;
     }
 
-    .app {
-      width: 100%;
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 16px 16px 48px;
-    }
-
-    /* Top Bar (sticky ringan, tidak mengunci scroll) */
+    /* Top Bar (sticky ringan di dalam scroll container .app) */
     .topbar {
       position: sticky;
       top: 0;
@@ -311,7 +331,7 @@
         </div>
         <div class="grid-2">
           <div>
-            <label for="inputNama">Nama Penemudi</label>
+            <label for="inputNama">Nama Lengkap</label>
             <input id="inputNama" type="text" placeholder="Contoh: Budi Santoso" />
           </div>
           <div>
@@ -329,7 +349,7 @@
     <section class="screen" id="screenBriefing">
       <div class="card">
         <span class="flag">BRIEFING</span>
-        <h2 style="margin-top:10px;">Mission Objective & Aturan</h2>
+        <h2 style="margin-top:10px;">Mission Objective &amp; Aturan</h2>
         <p>Susun kartu prosedur ke dalam urutan eksekusi yang benar (<strong>Ordering/Sequencing</strong>). Kamu bisa <em>drag-and-drop</em> atau <strong>klik kartu lalu klik slot</strong> (paling nyaman di HP).</p>
         <ul>
           <li>10 tantangan (5 Level Mudah, 5 Level Sulit).</li>
@@ -347,7 +367,7 @@
     <section class="screen" id="screenGame">
       <div class="card">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span class="pill" id="qMeta">Soal 1 / 10 • Mudah</span>
+          <span class="pill" id="qMeta">Soal 1 / 10 &bull; Mudah</span>
           <span class="pill" id="qAttempts">Percobaan: 0</span>
         </div>
         <h2 id="qTitle" style="margin-top:10px;"></h2>
@@ -438,7 +458,7 @@
         enabled = !enabled;
         if (enabled) {
           bgmTimer = setInterval(() => {
-            tone(notes[step % notes.length], 0.14, "sawtooth", 2.5);
+            tone(notes[step % notes.length], 0.14, "sawtooth", 0.08);
             step++;
           }, 190);
         } else {
@@ -449,8 +469,8 @@
       }
       return {
         toggle,
-        sfxOk: () => { ensure(); tone(523.25, 0.12, "triangle", 0.08); setTimeout(() => tone(783.99, 0.18, "triangle", 0.08), 90); },
-        sfxErr: () => { ensure(); tone(180, 0.22, "sawtooth", 0.08); }
+        sfxOk: () => { ensure(); tone(523.25, 0.12, "triangle", 0.12); setTimeout(() => tone(783.99, 0.18, "triangle", 0.12), 90); },
+        sfxErr: () => { ensure(); tone(180, 0.22, "sawtooth", 0.12); }
       };
     })();
 
@@ -465,10 +485,17 @@
     const $ = (id) => document.getElementById(id);
 
     function showScreen(id) {
-      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      document.querySelectorAll(".screen").forEach((s) => {
+        s.classList.remove("active");
+      });
+
       $(id).classList.add("active");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      scheduleResize();
+
+      // Kembalikan posisi scroll ke atas area game
+      const gameRoot = $("gameRoot");
+      if (gameRoot) {
+        gameRoot.scrollTop = 0;
+      }
     }
 
     function updateHud() {
@@ -496,7 +523,6 @@
       $("feedbackBox").textContent = "";
       renderBoard();
       updateHud();
-      scheduleResize();
     }
 
     function renderBoard() {
@@ -662,7 +688,6 @@
       $("btnNextQ").textContent = state.idx === QUESTIONS.length - 1 ? "Lihat Debrief" : "Soal Berikutnya";
       $("btnNextQ").style.display = "inline-block";
       updateHud();
-      scheduleResize();
     };
 
     $("btnNextQ").onclick = () => {
@@ -689,39 +714,12 @@
 
     $("btnRetryAll").onclick = () => showScreen("screenGateway");
 
-    // === 4. AUTO-RESIZE & LMS POSTMESSAGE ===
+    // === 4. LMS POSTMESSAGE (TANPA AUTO-RESIZE) ===
     const LMS_CONFIG = {
       moduleId: "pit-stop-mandiri-01",
       targetOrigin: "*",
       webhookUrl: "https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec"
     };
-    let lastH = 0, resizeTimer = null;
-
-    function getHeight() {
-      const root = $("gameRoot");
-      return Math.max(
-        root ? root.scrollHeight + 32 : 0,
-        document.documentElement.scrollHeight,
-        720
-      );
-    }
-
-    function sendResize() {
-      const h = getHeight();
-      if (Math.abs(h - lastH) < 8) return;
-      lastH = h;
-      window.parent.postMessage({ type: "PITSTOP_LMS_RESIZE", moduleId: LMS_CONFIG.moduleId, height: h }, LMS_CONFIG.targetOrigin);
-    }
-
-    function scheduleResize() {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(sendResize, 80);
-    }
-
-    if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(scheduleResize).observe(document.body);
-    }
-    window.addEventListener("load", () => { sendResize(); setTimeout(sendResize, 300); });
 
     window.submitScoreToLMS = async function (result) {
       const payload = {
