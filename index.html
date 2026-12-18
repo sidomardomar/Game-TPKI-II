@@ -22,45 +22,56 @@
 
     * { box-sizing: border-box; }
 
-    /* SISTEM SCROLL KHUSUS UNTUK LMS / JSON */
-    html, body {
+    /*
+      SISTEM SCROLL UNTUK LMS:
+      Gunakan scroll dokumen/iframe secara natural.
+      Hindari position:fixed + overflow:hidden pada html/body karena
+      dapat membuat area scroll terpotong oleh wrapper LMS.
+    */
+    html {
+      width: 100%;
+      min-height: 100%;
+      height: auto !important;
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden !important;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
       background: var(--bg-dark);
-      color: var(--text-main);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     body {
-      position: relative;
+      width: 100%;
+      min-height: 100%;
+      height: auto !important;
+      margin: 0;
+      padding: 0;
+      position: static;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-overflow-scrolling: touch;
     }
 
-    /* GAME MENJADI AREA SCROLL MANDIRI */
+    /* Konten mengikuti tinggi aslinya agar iframe LMS dapat menghitung tinggi halaman */
     .app {
-      position: fixed;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-
+      position: relative;
+      top: auto;
+      bottom: auto;
+      left: auto;
+      transform: none;
       width: 100%;
       max-width: 860px;
+      min-height: 100vh;
+      height: auto !important;
+      margin: 0 auto;
+      padding: 16px 16px calc(64px + env(safe-area-inset-bottom));
+      overflow: visible !important;
+    }
 
-      height: 100vh;
-      height: 100dvh;
-
-      margin: 0;
-      padding: 16px 16px calc(48px + env(safe-area-inset-bottom));
-
-      overflow-y: auto !important;
-      overflow-x: hidden !important;
-
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-y: contain;
-      touch-action: pan-y;
+    #gameRoot {
+      scroll-margin-top: 0;
     }
 
     /* Top Bar (sticky ringan di dalam scroll container .app) */
@@ -491,11 +502,10 @@
 
       $(id).classList.add("active");
 
-      // Kembalikan posisi scroll ke atas area game
-      const gameRoot = $("gameRoot");
-      if (gameRoot) {
-        gameRoot.scrollTop = 0;
-      }
+      // Scroll sekarang memakai dokumen/iframe, bukan kontainer game.
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     }
 
     function updateHud() {
